@@ -2,11 +2,6 @@ library(ggplot2)
 library(dplyr)
 library(kpodclustr)
 library(mclust)
-library(furrr)
-library(progressr)
-
-handlers(handler_txtprogressbar(clear = FALSE))
-
 
 # 随机缺失 + 聚类 + 回归
 countsplit_cluster_summary <- function(X, ep, trueclusters=rep(1, NROW(X))) {
@@ -92,34 +87,30 @@ case_names <- c("Low intercept", "High intercept")
 n_reps <- 100 
 
 
-# 并行运行
-plan(multisession, workers = 8)
-handlers(global = TRUE)
+# 循环
+results <- list()
 
-with_progress({
-  p <- progressor(along = 1:n_reps)
+for (rep in 1:n_reps) {
+  cat("Running repetition", rep, "of", n_reps, "\n")
   
-  results <- future_map(1:n_reps, function(rep) {
-    p()
-    tmp_list <- list()
-    for (ci in seq_along(intercepts_cases)) {
-      intercepts <- intercepts_cases[[ci]]
-      case_name <- case_names[ci]
-      
-      for (sig in sig_strength_vals) {
-        for (ep in ep_vals) {
-          tmp <- one_trial_summary(n_, p_, sig, ep, intercepts)
-          tmp$regression_df$case <- case_name
-          tmp$regression_df$rep <- rep
-          tmp$ari$case <- case_name
-          tmp$ari$rep <- rep
-          tmp_list[[length(tmp_list)+1]] <- tmp
-        }
+  tmp_list <- list()
+  for (ci in seq_along(intercepts_cases)) {
+    intercepts <- intercepts_cases[[ci]]
+    case_name <- case_names[ci]
+    
+    for (sig in sig_strength_vals) {
+      for (ep in ep_vals) {
+        tmp <- one_trial_summary(n_, p_, sig, ep, intercepts)
+        tmp$regression_df$case <- case_name
+        tmp$regression_df$rep <- rep
+        tmp$ari$case <- case_name
+        tmp$ari$rep <- rep
+        tmp_list[[length(tmp_list)+1]] <- tmp
       }
     }
-    tmp_list
-  })
-})
+  }
+  results[[rep]] <- tmp_list
+}
 
 
 # 整理结果
